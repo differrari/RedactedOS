@@ -24,6 +24,8 @@ MAKE_MENU({
 
 int main(){
     menu_init();
+
+    //TODO: crash on mac (or arm) version of QEMU when services and menu are enabled
     
     request_draw_ctx(&filebrowser_ctx);
     

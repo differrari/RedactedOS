@@ -1,7 +1,6 @@
 #include "stack_manager.h"
 #include "exceptions/exception_handler.h"
 #include "memory/mmu.h"
-#include <stddef.h>
 
 uptr next_stack_addr(process_t *proc){
     if (is_privileged(proc)) return 0;

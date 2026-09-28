@@ -32,9 +32,9 @@ void default_cursor(){
 
 bool switch_cursor(cursor_types type){
     if (current_cursor_type == type) return false;
-    if (current_cursor.fb) release(current_cursor.fb);
     image_info info = {};
     char *name = cursor_names[type];
+    current_cursor_type = type;
     if (!name) {
         print("Cursor type %i not found",name);
         return false;
@@ -44,15 +44,15 @@ bool switch_cursor(cursor_types type){
     void *pixels = load_bmp(s.data, &info);
     string_free(s);
     if (info.width != CURSOR_WIDTH || info.height != CURSOR_HEIGHT){ 
-        print("[CURSOR error] wrong cursor size %ix%i, expected %ix%i",info.width,info.height,CURSOR_WIDTH,CURSOR_HEIGHT);
+        if (info.width || info.height) print("[CURSOR error] wrong cursor size %ix%i, expected %ix%i",info.width,info.height,CURSOR_WIDTH,CURSOR_HEIGHT);
         return false;
     }
     if (!pixels){
         print("[CURSOR error] failed to load cursor image");
         return false;
     }
+    if (current_cursor.fb) release(current_cursor.fb);
     current_cursor = buffer_to_draw_ctx(pixels, info.width, info.height);
-    current_cursor_type = type;
     return true;
 }
 
