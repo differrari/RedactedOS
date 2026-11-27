@@ -20,7 +20,6 @@ void handle_entry(const char *directory, const char *file) {
 
 size_t resolve_fs(const char *path, void* buf, size_t size){
     char *prompt = buf;
-    (void)prompt;
     size_t count = stack_count(entries);
     for (u32 i = manual_entries; i < count; i++){
         module_file *file = chunk_array_get(entries, i);
@@ -66,5 +65,5 @@ system_module apps_mod = {
     .write = vfs_write,
     .getstat = vfs_stat,
     .readdir = vfs_readdir,
-    .transform = vfs_trace_transform,
+    .transform = vfs_transform,
 };

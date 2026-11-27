@@ -23,7 +23,7 @@ modules: kshared
 	$(MAKE) -C modules XHCI_CTX_SIZE=$(XHCI_CTX_SIZE) QEMU=$(QEMU) TEST=$(TEST) DRIVER_TARGET=$(MODE)
 
 shared: 
-	$(MAKE) -C shared BUILD_DIR=./build
+	$(MAKE) -C shared BUILD_DIR=./.build
 
 user: shared libs prepare-fs
 	$(MAKE) -C user
