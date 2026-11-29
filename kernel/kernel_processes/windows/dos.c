@@ -16,6 +16,7 @@
 #include "utils/cursor/cursor_manager.h"
 #include "menu.h"
 #include "filesystem/modules/fs_isolation.h"
+#include "overlay.h"
 
 typedef enum { right_move, left_move, down_move, up_move } dos_movement;
 u16 move_shortcuts[4];
@@ -28,9 +29,12 @@ u16 sid_f = 0;
 u16 newwin_s = 0;
 u16 copy_s = 0;
 u16 paste_s = 0;
+u16 overlay_s = 0;
 
 static dos_mode mode;
-static draw_ctx *dos_ctx;
+draw_ctx *dos_ctx;
+
+bool overlay_visible;
 
 extern float zoom_scale;
 
@@ -125,8 +129,6 @@ draw_ctx img_draw_ctx;
 image_info img_info;
 
 static inline void draw_desktop(){
-    draw_ctx *ctx = gpu_get_ctx();
-    if (!ctx) return;
     if (img)
         fb_draw_img(dos_ctx, 0, 0, img, img_info.width, img_info.height);
     // else
@@ -201,6 +203,11 @@ void setup_shortcuts(){
     //     .modifier = KEY_MOD_LMETA,
     //     .keys = { KEY_V, 0, 0, 0, 0, 0}
     // });
+
+    overlay_s = sys_subscribe_shortcut_current((keypress){
+        .modifier = KEY_MOD_LALT,
+        .keys = { KEY_V }
+    });
     
     for (int i = 0; i < 4; i++)
         move_shortcuts[i] = sys_subscribe_shortcut_current((keypress){
@@ -231,6 +238,11 @@ void check_shortcuts(){
     }
     if (sys_shortcut_triggered_current(newwin_s))
         new_managed_window();
+    if (sys_shortcut_triggered_current(overlay_s)){
+        overlay_visible = !overlay_visible;
+        switch_cursor(overlay_visible ? cursor_pointer : window_mode_cursors[mode]);
+        dirty_windows = true;
+    }
     // if (sys_shortcut_triggered_current(copy_s)){
     //     print("Copy");
     //     //TODO: How do normal applications know they're supposed to copy/paste?
@@ -248,6 +260,7 @@ void check_shortcuts(){
         if (sys_shortcut_triggered_current(mode_shortcuts[i])){
             mode = i;
             switch_cursor(window_mode_cursors[mode]);
+            dirty_windows = true;
         }
 }
 
@@ -280,7 +293,7 @@ int window_system(){
     while (1){
         bool active = false;
         check_shortcuts();
-        if (mouse_button_pressed(MMB)){//TODO: all the infinite canvas behavior can be removed and replaced with infcanvas.h (by adding an implementable function pointer to can_interact_with_infcanvas to prevent action while within a window)
+        if (mouse_button_pressed(MMB) && !overlay_visible){//TODO: all the infinite canvas behavior can be removed and replaced with infcanvas.h (by adding an implementable function pointer to can_interact_with_infcanvas to prevent action while within a window)
             active = true;
             if (!dragging && !drawing){
                 dragging = true;
@@ -295,7 +308,7 @@ int window_system(){
             }
         } 
         else dragging = false;
-        if (mouse_button_pressed(LMB)){
+        if (mouse_button_pressed(LMB) && !overlay_visible){
             if (!drawing && !dragging){
                 drawing = true;
                 start_point = get_mouse_pos();
@@ -312,7 +325,7 @@ int window_system(){
                 } break;
                 default: break;
             }
-        } else if (drawing){
+        } else if (drawing && !overlay_visible){
             switch (mode){
                 case window_mode: {
                     gpu_point end_point = get_mouse_pos();
@@ -337,7 +350,7 @@ int window_system(){
             }
             drawing = false;
         }
-        if (system_theme.use_desktop_zoom){
+        if (system_theme.use_desktop_zoom && !overlay_visible){
             i8 scroll = get_raw_mouse_in().scroll;
             if (scroll){
                 if (!get_current_mouse_window(get_mouse_pos())){
@@ -350,7 +363,7 @@ int window_system(){
         disable_interrupt();
         gpu_point curr_mouse = get_mouse_pos();
         //TODO: move the window mouse position & button translation here so we can simplify that logic
-        bool in_menu = draw_menu(gpu_get_ctx(),curr_mouse,mouse_button_pressed(LMB));
+        bool in_menu = draw_menu(dos_ctx,curr_mouse,mouse_button_pressed(LMB));
         window_frame *curr_frame = get_current_mouse_window(curr_mouse);
         if (curr_frame || in_menu){
             if (mouse_any_button_pressed() && curr_frame && curr_mouse.y-curr_frame->y <= MENU_HEIGHT) dirty_windows = true;
@@ -367,13 +380,15 @@ int window_system(){
         if (dirty_windows){
             active = true;
             draw_desktop();
-            draw_menu(gpu_get_ctx(),curr_mouse,mouse_button_pressed(LMB));
+            draw_menu(dos_ctx,curr_mouse,mouse_button_pressed(LMB));
             linked_list_for_each(window_list, redraw_win);
+            if (overlay_visible)
+                draw_overlay(focused_window);
             dirty_windows = false;
         }
         if (redraw_repeat){
             redraw_repeat--;
-            gpu_get_ctx()->full_redraw = true;
+            dos_ctx->full_redraw = true;
         }
         render_cursor();
         gpu_flush();
@@ -391,8 +406,12 @@ process_t* create_windowing_system(){
     return win_system_proc;
 }
 
-module_root* get_menu_mod(){
-    process_t *menu_proc = get_proc_by_pid(sys_get_focused_pid());
-    if (!menu_proc){ print("[MENU debug] no focused process"); return 0; }
-    return get_fs_for_id(menu_proc->permissions.fs_id);
+extern gpu_point mouse_loc;
+
+void dos_rerender_inside(window_frame *frame){
+    gpu_rect window_rect = (gpu_rect){{global_win_offset.x + frame->x,global_win_offset.y + frame->y},{frame->width,frame->height+TOOLBAR_HEIGHT}};//TODO: make window use rect directly
+    if (overlay_visible && window_visible(frame))
+        copy_overlay(window_rect);
+    if (mouse_in_rect(window_rect,mouse_loc))
+        render_cursor();
 }

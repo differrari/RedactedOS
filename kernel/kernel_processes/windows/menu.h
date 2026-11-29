@@ -5,3 +5,4 @@
 #include "menu/render.h"
 
 void refresh_menu();
+module_root* get_menu_mod();

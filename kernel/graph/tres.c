@@ -16,6 +16,7 @@
 #include "header_utils/composite.h"
 #include "theme/theme.h"
 #include "menu/render.h"
+#include "kernel_processes/windows/dos.h"
 
 linked_list_t *window_list;
 window_frame *focused_window;
@@ -295,6 +296,9 @@ void commit_frame(draw_ctx* frame_ctx, window_frame* frame, bool overwrite_focus
 
     frame_ctx->dirty_count = 0;
     frame_ctx->full_redraw = false;
+    
+    if (frame == focused_window->popup) dirty_windows = true;
+    dos_rerender_inside(frame);
 }
 
 void window_close_process(process_t *proc){

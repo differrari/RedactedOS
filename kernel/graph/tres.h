@@ -17,6 +17,7 @@ typedef struct window_frame {
     uint16_t pid;
     window_info_t info;
     struct window_frame *aux;
+    struct window_frame *popup;
     bool is_aux;
 } window_frame;
 

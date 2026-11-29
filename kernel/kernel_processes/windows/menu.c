@@ -48,3 +48,9 @@ void load_menu(){
     menu_reset();
     load_menu_level(0);
 }
+
+module_root* get_menu_mod(){
+    process_t *menu_proc = get_proc_by_pid(sys_get_focused_pid());
+    if (!menu_proc){ print("[MENU debug] no focused process"); return 0; }
+    return get_fs_for_id(menu_proc->permissions.fs_id);
+}
