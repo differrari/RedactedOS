@@ -17,19 +17,10 @@
 #include "menu.h"
 #include "filesystem/modules/fs_isolation.h"
 #include "overlay.h"
+#include "input/shortcuts.h"
 
 typedef enum { right_move, left_move, down_move, up_move } dos_movement;
-u16 move_shortcuts[4];
-
 typedef enum { window_mode, doodle_mode, mode_count } dos_mode;
-u16 mode_shortcuts[mode_count];
-
-u16 sid_g = 0;
-u16 sid_f = 0;
-u16 newwin_s = 0;
-u16 copy_s = 0;
-u16 paste_s = 0;
-u16 overlay_s = 0;
 
 static dos_mode mode;
 draw_ctx *dos_ctx;
@@ -180,88 +171,66 @@ void setup_desktop_bg(){
     }
 }
 
-void setup_shortcuts(){
-    sid_f = sys_subscribe_shortcut_current((keypress){ 
-        .modifier = KEY_MOD_LMETA,
-        .keys = { KEY_F, 0, 0, 0, 0, 0}
-    });
-    sid_g = sys_subscribe_shortcut_current((keypress){ 
-        .modifier = KEY_MOD_LMETA,
-        .keys = { KEY_G, 0, 0, 0, 0, 0}
-    });
-    newwin_s = sys_subscribe_shortcut_current((keypress){
-        .modifier = KEY_MOD_LMETA,
-        .keys = { KEY_ENTER, 0, 0, 0, 0, 0}
-    });
-    
-    // copy_s = sys_subscribe_shortcut_current((keypress){
-    //     .modifier = KEY_MOD_LMETA,
-    //     .keys = { KEY_C, 0, 0, 0, 0, 0}
-    // });
-    
-    // paste_s = sys_subscribe_shortcut_current((keypress){
-    //     .modifier = KEY_MOD_LMETA,
-    //     .keys = { KEY_V, 0, 0, 0, 0, 0}
-    // });
-
-    overlay_s = sys_subscribe_shortcut_current((keypress){
-        .modifier = KEY_MOD_LALT,
-        .keys = { KEY_V }
-    });
-    
-    for (int i = 0; i < 4; i++)
-        move_shortcuts[i] = sys_subscribe_shortcut_current((keypress){
-            .modifier = KEY_MOD_LMETA,
-            .keys = { KEY_RIGHT + i, 0, 0, 0, 0, 0}
-        });
-    
-    for (int i = 0; i < mode_count; i++)
-        mode_shortcuts[i] = sys_subscribe_shortcut_current((keypress){
-            .modifier = KEY_MOD_LALT,
-            .keys = { KEY_1 + i }
-        });
-}
-
 int window_mode_cursors[] = {
     [window_mode] = cursor_crosshair,
     [doodle_mode] = cursor_pencil
 };
 
-void check_shortcuts(){
-    if (sys_shortcut_triggered_current(sid_g)){
-        global_win_offset = (int_point){0,0};
-        dirty_windows = true;
-    }
-    if (sys_shortcut_triggered_current(sid_f) && focused_window){
-        global_win_offset = (int_point){-focused_window->x + BORDER_SIZE * 5,-focused_window->y + BORDER_SIZE * 5};
-        dirty_windows = true;
-    }
-    if (sys_shortcut_triggered_current(newwin_s))
-        new_managed_window();
-    if (sys_shortcut_triggered_current(overlay_s)){
-        overlay_visible = !overlay_visible;
-        switch_cursor(overlay_visible ? cursor_pointer : window_mode_cursors[mode]);
-        dirty_windows = true;
-    }
-    // if (sys_shortcut_triggered_current(copy_s)){
-    //     print("Copy");
-    //     //TODO: How do normal applications know they're supposed to copy/paste?
-    // }
-    // if (sys_shortcut_triggered_current(paste_s)){
-    //     print("Paste");
-    //     //TODO: How do normal applications know they're supposed to copy/paste?
-    // }
-    for (int i = 0; i < 4; i++)
-        if (sys_shortcut_triggered_current(move_shortcuts[i])){
-            int sign = i % 2 == 0 ? -1 : 1;
-            switch_focus(i < 2 ? sign : 0, i >= 2 ? sign : 0);   
-        }
-    for (int i = 0; i < mode_count; i++)
-        if (sys_shortcut_triggered_current(mode_shortcuts[i])){
-            mode = i;
-            switch_cursor(window_mode_cursors[mode]);
-            dirty_windows = true;
-        }
+void dos_focus_center(int index){
+    global_win_offset = (int_point){0,0};
+    dirty_windows = true;
+}
+
+void dos_focus_current(int index){
+    global_win_offset = (int_point){-focused_window->x + BORDER_SIZE * 5,-focused_window->y + BORDER_SIZE * 5};
+    dirty_windows = true;
+}
+
+void dos_trigger_overlay(){
+    overlay_visible = !overlay_visible;
+    switch_cursor(overlay_visible ? cursor_pointer : window_mode_cursors[mode]);
+    dirty_windows = true;
+}
+
+void dos_move_screen(int index){
+    int sign = index % 2 == 0 ? -1 : 1;
+    switch_focus(index < 2 ? sign : 0, index >= 2 ? sign : 0);   
+}
+
+void dos_switch_mode(int index){
+    mode = index;
+    switch_cursor(window_mode_cursors[mode]);
+    dirty_windows = true;
+}
+
+void setup_shortcuts(){
+    register_shortcut((keypress){ 
+        .modifier = KEY_MOD_LMETA,
+        .keys = { KEY_F, 0, 0, 0, 0, 0}
+    }, dos_focus_center, 0);
+    register_shortcut((keypress){ 
+        .modifier = KEY_MOD_LMETA,
+        .keys = { KEY_G, 0, 0, 0, 0, 0}
+    }, dos_focus_current, 0);
+    register_shortcut((keypress){
+        .modifier = KEY_MOD_LMETA,
+        .keys = { KEY_ENTER, 0, 0, 0, 0, 0}
+    }, new_managed_window, 0);
+
+    register_shortcut((keypress){
+        .modifier = KEY_MOD_LALT,
+        .keys = { KEY_V }
+    }, dos_trigger_overlay, 0);
+    
+    register_shortcut_sequence((keypress){
+        .modifier = KEY_MOD_LMETA,
+        .keys = { KEY_RIGHT, 0, 0, 0, 0, 0}
+    }, dos_move_screen, 4);
+    
+    register_shortcut_sequence((keypress){
+        .modifier = KEY_MOD_LALT,
+        .keys = { KEY_1, 0, 0, 0, 0, 0}
+    }, dos_switch_mode, mode_count);
 }
 
 void refresh_desktop_colors(){
@@ -398,20 +367,21 @@ int window_system(){
     return 0;
 }
 
+extern gpu_point mouse_loc;
+
+void dos_rerender_inside(window_frame *frame){
+    if (!frame) return;
+    gpu_rect window_rect = (gpu_rect){{global_win_offset.x + frame->x,global_win_offset.y + frame->y},{frame->width,frame->height+TOOLBAR_HEIGHT}};//TODO: make window use rect directly
+    if (overlay_visible && window_visible(frame))
+        copy_overlay(window_rect);
+    if (mouse_in_rect(window_rect,mouse_loc))
+        render_cursor();
+}
+
 process_t *win_system_proc;
 
 process_t* create_windowing_system(){
     if (!win_system_proc)
         win_system_proc = create_kernel_process("dos", window_system, 0, 0);
     return win_system_proc;
-}
-
-extern gpu_point mouse_loc;
-
-void dos_rerender_inside(window_frame *frame){
-    gpu_rect window_rect = (gpu_rect){{global_win_offset.x + frame->x,global_win_offset.y + frame->y},{frame->width,frame->height+TOOLBAR_HEIGHT}};//TODO: make window use rect directly
-    if (overlay_visible && window_visible(frame))
-        copy_overlay(window_rect);
-    if (mouse_in_rect(window_rect,mouse_loc))
-        render_cursor();
 }
