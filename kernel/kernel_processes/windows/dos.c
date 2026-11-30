@@ -83,7 +83,12 @@ static void draw_window(window_frame *frame){
             if (aux_pressed){
                 if (!frame->aux || !frame->aux->win_id){
                     new_aux_window(frame);
-                    print("New aux window with debugger and with this proc id, %x",frame->aux);
+                    if (frame->aux){
+                        frame->aux->popup = new_system_prompt(get_proc_by_pid(frame->aux->pid));
+                        focused_window = frame->aux;
+                        overlay_visible = true;
+                        dirty_windows = true;
+                    }
                 }
             }
 #endif

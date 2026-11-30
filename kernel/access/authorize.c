@@ -81,7 +81,6 @@ bool auth_request(auth_token owner, u32 type, resource resource_id){
     return false;
 }
 
-
 bool auth_entitlement_proc(auth_token owner, auth_process_actions type){
     auth_print("[AUTH debug] Token %i entitled to process action %i",owner,type);
     if (type >= auth_process_count) return false;

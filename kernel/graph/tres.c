@@ -124,7 +124,7 @@ window_frame* create_window_prog(i32 x, i32 y, u32 width, u32 height, char *prog
     irq_flags_t irq = irq_save_disable();
     if (win_ids == UINT16_MAX){ 
         irq_restore(irq);
-        return 0; 
+        return 0;
     }
     if (zoom_scale != 1){ 
         irq_restore(irq);
@@ -271,35 +271,31 @@ void get_window_ctx(draw_ctx* out_ctx){
 }
 
 void commit_frame(draw_ctx* frame_ctx, window_frame* frame, bool overwrite_focus){
-    if (focused_window && frame == focused_window->popup) 
-        dirty_windows = true;
-    else {
-        process_t *p = get_current_proc();
-        draw_ctx *screen_ctx = gpu_get_ctx();
-        if (!system_config.use_windows){
-            memcpy(&non_win_ctx.dirty_rects, frame_ctx->dirty_rects, sizeof(non_win_ctx.dirty_rects));
-            non_win_ctx.dirty_count = frame_ctx->dirty_count;
-            non_win_ctx.full_redraw = frame_ctx->full_redraw;
-            composite(&non_win_ctx, (int_point){}, 1, screen_ctx, (gpu_rect){ {0, MENU_HEIGHT}, {screen_ctx->width, screen_ctx->height-MENU_HEIGHT} });
-        }
-        if (!frame){
-            linked_list_node_t *node = linked_list_find(window_list, PHYS_TO_VIRT_P(&p->win_id), PHYS_TO_VIRT_P(find_window));
-            if (!node || !node->data) return;
-            frame = (window_frame*)node->data;
-        }
-        if (frame->pid != p->id && !overwrite_focus)
-            return;
-    
-        draw_ctx win_ctx = frame->win_ctx;
-        memcpy(&win_ctx.dirty_rects, frame_ctx->dirty_rects, sizeof(win_ctx.dirty_rects));
-        win_ctx.dirty_count = frame_ctx->dirty_count;
-        win_ctx.full_redraw = frame_ctx->full_redraw;
-        
-        composite(&win_ctx, (int_point){ global_win_offset.x + frame->x, global_win_offset.y + frame->y + TOOLBAR_HEIGHT }, zoom_scale, screen_ctx, (gpu_rect){ {0, MENU_HEIGHT}, {screen_ctx->width, screen_ctx->height-MENU_HEIGHT} });
-    
-        frame_ctx->dirty_count = 0;
-        frame_ctx->full_redraw = false;
+    process_t *p = get_current_proc();
+    draw_ctx *screen_ctx = gpu_get_ctx();
+    if (!system_config.use_windows){
+        memcpy(&non_win_ctx.dirty_rects, frame_ctx->dirty_rects, sizeof(non_win_ctx.dirty_rects));
+        non_win_ctx.dirty_count = frame_ctx->dirty_count;
+        non_win_ctx.full_redraw = frame_ctx->full_redraw;
+        composite(&non_win_ctx, (int_point){}, 1, screen_ctx, (gpu_rect){ {0, MENU_HEIGHT}, {screen_ctx->width, screen_ctx->height-MENU_HEIGHT} });
     }
+    if (!frame){
+        linked_list_node_t *node = linked_list_find(window_list, PHYS_TO_VIRT_P(&p->win_id), PHYS_TO_VIRT_P(find_window));
+        if (!node || !node->data) return;
+        frame = (window_frame*)node->data;
+    }
+    if (frame->pid != p->id && !overwrite_focus)
+        return;
+
+    draw_ctx win_ctx = frame->win_ctx;
+    memcpy(&win_ctx.dirty_rects, frame_ctx->dirty_rects, sizeof(win_ctx.dirty_rects));
+    win_ctx.dirty_count = frame_ctx->dirty_count;
+    win_ctx.full_redraw = frame_ctx->full_redraw;
+    
+    composite(&win_ctx, (int_point){ global_win_offset.x + frame->x, global_win_offset.y + frame->y + TOOLBAR_HEIGHT }, zoom_scale, screen_ctx, (gpu_rect){ {0, MENU_HEIGHT}, {screen_ctx->width, screen_ctx->height-MENU_HEIGHT} });
+
+    frame_ctx->dirty_count = 0;
+    frame_ctx->full_redraw = false;
     
     dos_rerender_inside(frame);
 }

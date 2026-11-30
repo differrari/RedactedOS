@@ -29,6 +29,7 @@ system_theme_t system_theme = {
         .background = BG_COLOR,
         .foreground = FG_COLOR,
         .error = 0xFF000000,
+        .accent = 0xFFCCCCCC
     },
     .cursor_color_deselected = CURSOR_COLOR_DESELECTED,
     .cursor_color_selected = CURSOR_COLOR_SELECTED,

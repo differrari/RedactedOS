@@ -4,22 +4,11 @@
 #include "draw/draw.h"
 #include "data/struct/linked_list.h"
 #include "process/process.h"
+#include "kernel_processes/windows/window.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-typedef struct window_frame {
-    uint16_t win_id;
-    int32_t x, y;
-    uint32_t width, height;
-    draw_ctx win_ctx;
-    uint16_t pid;
-    window_info_t info;
-    struct window_frame *aux;
-    struct window_frame *popup;
-    bool is_aux;
-} window_frame;
 
 #define TOOLBAR_HEIGHT 50
 #define BORDER_SIZE 3
