@@ -342,12 +342,10 @@ int window_system(){
         if (curr_frame || in_menu){
             if (mouse_any_button_pressed() && curr_frame && curr_mouse.y-curr_frame->y <= MENU_HEIGHT) dirty_windows = true;
             if (switch_cursor(cursor_pointer)){
-                dirty_windows = true;
                 redraw_repeat = 5;
             }
         } else {
             if (switch_cursor(window_mode_cursors[mode])){
-                dirty_windows = true;
                 redraw_repeat = 5;
             }
         }
